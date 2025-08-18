@@ -161,7 +161,7 @@
 
         <div id="clientes-page" class="page-content">
             <h1 class="mt-4 mb-4">Clientes</h1>
-            <button class="btn btn-primary mb-4" data-bs-toggle="modal" data-bs-target="#modalCliente">+ Adicionar Clientes</button>
+            <button class="btn btn-primary mb-4" data-bs-toggle="modal" data-bs-target="#modalCliente" onclick="limparFormulario('cliente')">+ Adicionar Clientes</button>
             <div class="card">
                 <div class="card-header bg-secondary text-white">
                     <h5 class="my-0">Lista de Clientes</h5>
@@ -174,6 +174,7 @@
                                     <th>Nome da Empresa</th>
                                     <th>CNPJ</th>
                                     <th>Ramo</th>
+                                    <th>Ações</th>
                                 </tr>
                             </thead>
                             <tbody id="tabela-clientes-corpo">
@@ -186,7 +187,7 @@
 
         <div id="produtos-page" class="page-content">
             <h1 class="mt-4 mb-4">Produtos</h1>
-            <button class="btn btn-primary mb-4" data-bs-toggle="modal" data-bs-target="#modalProduto" onclick="document.getElementById('form-produto').reset()">+ Adicionar Produtos</button>
+            <button class="btn btn-primary mb-4" data-bs-toggle="modal" data-bs-target="#modalProduto" onclick="limparFormulario('produto')">+ Adicionar Produtos</button>
             <div class="card">
                 <div class="card-header bg-secondary text-white">
                     <h5 class="my-0">Lista de Produtos</h5>
@@ -202,6 +203,7 @@
                                     <th>Cor</th>
                                     <th>Potência (W)</th>
                                     <th>Código</th>
+                                    <th>Ações</th>
                                 </tr>
                             </thead>
                             <tbody id="tabela-produtos-corpo">
@@ -223,6 +225,7 @@
             </div>
             <div class="modal-body">
                 <form id="form-cliente">
+                    <input type="hidden" id="cliente-index">
                     <div class="mb-3">
                         <label for="nomeEmpresa" class="form-label">Nome da empresa:</label>
                         <input type="text" class="form-control" id="nomeEmpresa" required>
@@ -235,7 +238,7 @@
                         <label for="ramoEmpresa" class="form-label">Ramo da empresa:</label>
                         <input type="text" class="form-control" id="ramoEmpresa" required>
                     </div>
-                    <button type="submit" class="btn btn-primary">Salvar</button>
+                    <button type="submit" class="btn btn-primary" id="btn-salvar-cliente">Salvar</button>
                 </form>
             </div>
         </div>
@@ -251,6 +254,7 @@
             </div>
             <div class="modal-body">
                 <form id="form-produto">
+                    <input type="hidden" id="produto-index">
                     <div class="mb-3">
                         <label for="nomeProduto" class="form-label">Produto:</label>
                         <input type="text" class="form-control" id="nomeProduto" required>
@@ -275,7 +279,7 @@
                         <label for="codigo" class="form-label">Código:</label>
                         <input type="text" class="form-control" id="codigo" required>
                     </div>
-                    <button type="submit" class="btn btn-primary">Salvar</button>
+                    <button type="submit" class="btn btn-primary" id="btn-salvar-produto">Salvar</button>
                 </form>
             </div>
         </div>
@@ -317,10 +321,20 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
     // === "Banco de Dados" (Simulado com Arrays) ===
-    let clientes = [];
+    let clientes = [
+        { id: 1, nomeEmpresa: 'Eletro Soluções S.A.', cnpj: '12.345.678/0001-90', ramoEmpresa: 'Revenda de Eletrodomésticos' },
+        { id: 2, nomeEmpresa: 'Construtora Forte Ltda.', cnpj: '98.765.432/0001-21', ramoEmpresa: 'Construção Civil' },
+        { id: 3, nomeEmpresa: 'Comércio de Eletros Ltda.', cnpj: '54.321.987/0001-56', ramoEmpresa: 'Comércio Varejista' },
+        { id: 4, nomeEmpresa: 'Instaladora Elétrica Rápida', cnpj: '11.223.344/0001-77', ramoEmpresa: 'Serviços de Instalação' },
+        { id: 5, nomeEmpresa: 'Lar Moderno Varejo', cnpj: '99.887.766/0001-33', ramoEmpresa: 'Varejo Online' }
+    ];
     let produtos = [];
     let vendas = [];
 
+    // Variáveis de estado para edição
+    let clienteEmEdicao = null;
+    let produtoEmEdicao = null;
+    
     // === Funções de Navegação ===
     function mostrarPagina(id) {
         const pages = document.querySelectorAll('.page-content');
@@ -333,24 +347,37 @@
 
         if (id === 'vendas-page') {
             popularFiltrosRelatorio();
+        } else if (id === 'clientes-page') {
+            renderizarTabela('tabela-clientes-corpo', clientes, ['nomeEmpresa', 'cnpj', 'ramoEmpresa'], true);
+        } else if (id === 'produtos-page') {
+            renderizarTabela('tabela-produtos-corpo', produtos, ['nomeProduto', 'modelo', 'marca', 'cor', 'potencia', 'codigo'], true);
         }
     }
 
     // === Funções de Renderização de Tabelas ===
-    function renderizarTabela(id, data, campos) {
+    function renderizarTabela(id, data, campos, temAcoes = false) {
         const tabelaCorpo = document.getElementById(id);
         tabelaCorpo.innerHTML = '';
         if (data.length === 0) {
-            tabelaCorpo.innerHTML = `<tr><td colspan="${campos.length}" class="text-center text-muted">Nenhum registro encontrado.</td></tr>`;
+            const colspan = temAcoes ? campos.length + 1 : campos.length;
+            tabelaCorpo.innerHTML = `<tr><td colspan="${colspan}" class="text-center text-muted">Nenhum registro encontrado.</td></tr>`;
             return;
         }
-        data.forEach(item => {
+        data.forEach((item, index) => {
             const row = document.createElement('tr');
             campos.forEach(campo => {
                 const cell = document.createElement('td');
                 cell.textContent = item[campo];
                 row.appendChild(cell);
             });
+            if (temAcoes) {
+                const acoesCell = document.createElement('td');
+                acoesCell.innerHTML = `
+                    <button class="btn btn-sm btn-warning me-2" onclick="iniciarEdicao('${id}', ${index})"><i class="fas fa-edit"></i></button>
+                    <button class="btn btn-sm btn-danger" onclick="deletarItem('${id}', ${index})"><i class="fas fa-trash-alt"></i></button>
+                `;
+                row.appendChild(acoesCell);
+            }
             tabelaCorpo.appendChild(row);
         });
     }
@@ -380,7 +407,7 @@
         const produtoSelecionado = document.getElementById('produtoSelect').value;
         const produtoEncontrado = produtos.find(p => p.nomeProduto === produtoSelecionado);
         if (produtoEncontrado) {
-            document.getElementById('valorVenda').value = produtoEncontrado.potencia; // Usando potência como valor de exemplo
+            document.getElementById('valorVenda').value = produtoEncontrado.potencia;
         } else {
             document.getElementById('valorVenda').value = '';
         }
@@ -392,8 +419,16 @@
         const nomeEmpresa = document.getElementById('nomeEmpresa').value;
         const cnpj = document.getElementById('cnpj').value;
         const ramoEmpresa = document.getElementById('ramoEmpresa').value;
-        clientes.push({ nomeEmpresa, cnpj, ramoEmpresa });
-        renderizarTabela('tabela-clientes-corpo', clientes, ['nomeEmpresa', 'cnpj', 'ramoEmpresa']);
+
+        if (clienteEmEdicao !== null) {
+            clientes[clienteEmEdicao] = { nomeEmpresa, cnpj, ramoEmpresa };
+            clienteEmEdicao = null;
+            document.getElementById('btn-salvar-cliente').textContent = 'Salvar';
+        } else {
+            clientes.push({ nomeEmpresa, cnpj, ramoEmpresa });
+        }
+
+        renderizarTabela('tabela-clientes-corpo', clientes, ['nomeEmpresa', 'cnpj', 'ramoEmpresa'], true);
         bootstrap.Modal.getInstance(document.getElementById('modalCliente')).hide();
         this.reset();
     });
@@ -406,8 +441,16 @@
         const cor = document.getElementById('cor').value;
         const potencia = document.getElementById('potencia').value;
         const codigo = document.getElementById('codigo').value;
-        produtos.push({ nomeProduto, modelo, marca, cor, potencia, codigo });
-        renderizarTabela('tabela-produtos-corpo', produtos, ['nomeProduto', 'modelo', 'marca', 'cor', 'potencia', 'codigo']);
+
+        if (produtoEmEdicao !== null) {
+            produtos[produtoEmEdicao] = { nomeProduto, modelo, marca, cor, potencia, codigo };
+            produtoEmEdicao = null;
+            document.getElementById('btn-salvar-produto').textContent = 'Salvar';
+        } else {
+            produtos.push({ nomeProduto, modelo, marca, cor, potencia, codigo });
+        }
+
+        renderizarTabela('tabela-produtos-corpo', produtos, ['nomeProduto', 'modelo', 'marca', 'cor', 'potencia', 'codigo'], true);
         bootstrap.Modal.getInstance(document.getElementById('modalProduto')).hide();
         this.reset();
     });
@@ -436,6 +479,56 @@
         this.reset();
     });
     
+    // === Funções de Edição e Deleção ===
+    function iniciarEdicao(tabelaId, index) {
+        if (tabelaId === 'tabela-clientes-corpo') {
+            clienteEmEdicao = index;
+            const cliente = clientes[index];
+            document.getElementById('nomeEmpresa').value = cliente.nomeEmpresa;
+            document.getElementById('cnpj').value = cliente.cnpj;
+            document.getElementById('ramoEmpresa').value = cliente.ramoEmpresa;
+            document.getElementById('btn-salvar-cliente').textContent = 'Atualizar';
+            const modal = new bootstrap.Modal(document.getElementById('modalCliente'));
+            modal.show();
+        } else if (tabelaId === 'tabela-produtos-corpo') {
+            produtoEmEdicao = index;
+            const produto = produtos[index];
+            document.getElementById('nomeProduto').value = produto.nomeProduto;
+            document.getElementById('modelo').value = produto.modelo;
+            document.getElementById('marca').value = produto.marca;
+            document.getElementById('cor').value = produto.cor;
+            document.getElementById('potencia').value = produto.potencia;
+            document.getElementById('codigo').value = produto.codigo;
+            document.getElementById('btn-salvar-produto').textContent = 'Atualizar';
+            const modal = new bootstrap.Modal(document.getElementById('modalProduto'));
+            modal.show();
+        }
+    }
+
+    function deletarItem(tabelaId, index) {
+        if (confirm('Tem certeza que deseja deletar este item?')) {
+            if (tabelaId === 'tabela-clientes-corpo') {
+                clientes.splice(index, 1);
+                renderizarTabela('tabela-clientes-corpo', clientes, ['nomeEmpresa', 'cnpj', 'ramoEmpresa'], true);
+            } else if (tabelaId === 'tabela-produtos-corpo') {
+                produtos.splice(index, 1);
+                renderizarTabela('tabela-produtos-corpo', produtos, ['nomeProduto', 'modelo', 'marca', 'cor', 'potencia', 'codigo'], true);
+            }
+        }
+    }
+
+    function limparFormulario(tipo) {
+        if (tipo === 'cliente') {
+            clienteEmEdicao = null;
+            document.getElementById('btn-salvar-cliente').textContent = 'Salvar';
+            document.getElementById('form-cliente').reset();
+        } else if (tipo === 'produto') {
+            produtoEmEdicao = null;
+            document.getElementById('btn-salvar-produto').textContent = 'Salvar';
+            document.getElementById('form-produto').reset();
+        }
+    }
+
     // === Funções de Relatório ===
     function popularFiltrosRelatorio() {
         const clientesFiltro = document.getElementById('filtroCliente');
